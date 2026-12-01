@@ -138,9 +138,9 @@ hy2
 
 ```text
 =====================================================
-  hy2ctl 管理面板 v26.11.10 |  快捷启动: hy2
+  hy2ctl 管理面板 v26.12.1 |  快捷启动: hy2
 =====================================================
-  内核版本: v2.13.0    服务状态: 运行中
+  内核版本: v2.14.0    服务状态: 运行中
 -----------------------------------------------------
   节点核心管理
     (1)  节点配置（CA / 自签）
@@ -225,7 +225,7 @@ hy2
 - 菜单 `7` 复制完整模板（适合新建配置，使用新版 `rule_set` 规则格式）
 - 自签模式要求 Sing-box `1.13.0+`，脚本会自动加入 `certificate_public_key_sha256` 公钥固定
 - 完整模板要求 Sing-box `1.14.0+`，远程规则集通过顶层 `http_clients` 和 `route.default_http_client` 使用 `proxy` 出站下载，不再使用已弃用的 `download_detour`
-- 建议使用 Sing-box `1.14.4` 或更新稳定版，稳定版验证目标同步为 `1.14.4`；`1.13.0` / `1.14.0` 仅表示对应配置的最低功能兼容要求，不是当前安全建议。CI 保留 `1.14.0` 语法兼容验证。`1.15` alpha 仍处于测试阶段，不作为默认依赖，不在现有模板中替换 `certificate_public_key_sha256`；参见[官方更新说明](https://github.com/SagerNet/sing-box/releases/tag/v1.14.4)和[测试版日志](https://sing-box.sagernet.org/changelog/)。
+- 建议使用 Sing-box `1.14.6` 或更新稳定版。CI 使用 `1.14.0` 验证完整模板的最低语法兼容性，使用 `1.14.6` 验证当前稳定版。自签模板使用 `certificate_public_key_sha256` 固定证书公钥。 [Sing-box 1.14.6 发布说明](https://github.com/SagerNet/sing-box/releases/tag/v1.14.6)
 
 ### 7.3 自签模式注意
 
@@ -234,10 +234,10 @@ hy2
 - `insecure: true`
 - `certificate_public_key_sha256` 为脚本从当前服务器证书生成的值
 
-### 7.4 客户端与证书信任库安全更新（2026-11-10 核对）
+### 7.4 客户端与证书信任库安全更新（2026-12-01 核对）
 
 - Xray-core 官方因证书信任问题撤回了 `26.10.10` / `26.10.17`，证书修复始于 `26.10.21`。后续的 `26.10.29` 又因 Linux MPTCP 风险被撤回，`26.10.31` 起默认关闭 MPTCP 以降低攻击面；当前建议使用 `26.11.9` 或更新稳定版。关闭 MPTCP 仅为缓解措施，相关 Linux / Android 系统仍需核对系统内核补丁。参见[证书安全公告](https://github.com/XTLS/Xray-core/releases/tag/v26.10.21)、[MPTCP 缓解说明](https://github.com/XTLS/Xray-core/releases/tag/v26.10.31)和[当前稳定版](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)。
-- Sing-box `1.14.4` 使用 Go `1.26.10` 构建并更新了内置 CA 库，建议升级到该版或更新稳定版；参见[上游变更记录](https://github.com/SagerNet/sing-box/compare/v1.14.3...v1.14.4)。最低功能兼容验证不代表旧版满足当前证书安全建议。
+- Sing-box `1.14.6` 使用 Go `1.26.11` 构建，包含 11 月发布的 Go 安全修复。 [Sing-box 构建更新](https://github.com/SagerNet/sing-box/commit/1070f8f5005d3ed802b20f1a2e5be8eb0ba0fa76) · [Go 安全更新记录](https://go.dev/doc/devel/release)
 - CA / 自签用户均应核对客户端实际运行的 Xray-core / Sing-box 内核。v2rayN `7.25.6` 的[发布说明](https://github.com/2dust/v2rayN/releases/tag/7.25.6)仍引用已撤回的 Xray `26.10.10`，仅更新 v2rayN 不代表内核已修复。客户端内核需在客户端更新；VPS 菜单 `11` 不会更新电脑上的客户端内核。
 - Ubuntu [USN-8944-1](https://ubuntu.com/security/notices/USN-8944-1) 移除了涉及中间 CA 证书被攻破的根证书。Ubuntu 26.04 的 `ca-certificates` 修复版本为 `20260816ubuntu0.26.04.1`；22.04 / 24.04 / 26.10 使用各自公告版本，不能跨发行版套用版本号。系统更新后按发行版说明重启仍使用旧信任库的进程。
 - Go [CVE-2026-111943](https://go.dev/issue/82345) 的工具链修复分别位于 `1.26.10`、`1.27.3`；`1.27.0` 至 `1.27.2` 不能因为大于 `1.26.10` 就判为已修复。**仅升级系统 Go 不会修复现有二进制**，需使用上游包含修复的构建，厂商回移修复另行核实。
@@ -249,9 +249,9 @@ hy2
 
 菜单 `8` 只读收集正在运行的 Linux 内核版本、发行版、对应映像软件包和 MPTCP 内核开关，并写入菜单 `9` 的诊断报告。Debian/Ubuntu 查询与 `uname -r` 匹配的映像包，RPM 系统查询对应 `/boot/vmlinuz-*` 文件的所属包；只安装了新内核包并不代表当前运行内核已更新。
 
-补丁修复状态统一提示 `WARN` / 需人工核验，不根据通用内核版本号、Hysteria2/Go 版本或 MPTCP 已关闭就判为已修复。MPTCP 开关为 `1` 不代表实际存在监听或公网暴露；接口缺失、读取失败或异常内容也不能证明安全。容器、自编译内核或缺少查询工具时，运行内核包可能显示未知。
+Ubuntu 26.04 的正式安全更新已提供修复。菜单 `8` 对照运行内核对应的映像包版本，`generic` 分支的基线为 `7.0.0-43.43`，`oracle` 分支为 `7.0.0-1016.18`，各自的 `64k` 变体使用相同基线。报告的 `OK` 只表示对应包版本达到本项 CVE 的公告基线。其他发行版、内核分支、自编译或来源无法确认的映像，以及包查询失败时，按发行版公告人工核验。 [Ubuntu 安全公告 USN-9018-1](https://ubuntu.com/security/notices/USN-9018-1)
 
-按发行版及实际内核分支核对正式安全公告，Ubuntu 的 generic / oracle 等分支需要分别确认。2026-11-09 更新的 Ubuntu 状态页仍将 26.04 的 `linux` / `linux-oracle` 列为修复处理中，不能将 `-proposed` 测试源中的版本当成已正式交付。诊断不会刷新索引、安装内核、启用测试源、设置 `GODEBUG`、修改 MPTCP 或防火墙；完成系统补丁更新后，按官方说明重启并核验生效状态。菜单 `11` 更新面板与 Hysteria2，不更新 Linux 系统内核。
+MPTCP 开关单独记录，实际监听和公网暴露需另行核对。完成系统补丁更新后，按官方说明重启，并用菜单 `8` 或 `uname -r` 复查运行内核。
 
 ---
 
@@ -268,11 +268,11 @@ hy2
 3. 菜单 `4` 查看实时日志
 
 菜单 `8` 会在结果末尾给出结构化排障建议：`结论 + 建议 + 命令`，可直接按命令执行。
-诊断还会分级检查 Hysteria2 内核版本：低于 `v2.9.2` 时标记为高危安全风险并提示立即通过菜单 `11` 更新；达到安全基线但低于 `v2.13.0` 时提示兼容性与稳定性更新。低于 `v2.12.3` 的旧内核还会提示 HTTP 代理传输 10 秒断开、Linux 端口跳跃误重定向出站 UDP 修复；`v2.12.3` 则提示 `v2.13.0` 的分包 QUIC 嗅探与域名 ACL 兼容修复、Chrome QUIC 指纹模仿更新，不误报已修复的问题。安全基线依据 Hysteria 官方[安全公告](https://github.com/HyNetworks/hysteria/security/advisories)，兼容性建议依据 [v2.12.3 更新说明](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.12.3)和 [v2.13.0 更新说明](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.13.0)。
+诊断按已安装的 Hysteria2 版本提示相关更新。低于 `v2.9.2` 时提示高危安全风险，可通过菜单 `11` 更新。低于 `v2.14.0` 时提示 UDP 转发优化和旧版 ACL 端口范围匹配修复。低于 `v2.13.0` 时还提示 QUIC 嗅探、域名 ACL 和 Chrome QUIC 指纹相关更新，低于 `v2.12.3` 时再提示 HTTP 传输中断和 Linux UDP 重定向修复。 [Hysteria2 安全公告](https://github.com/HyNetworks/hysteria/security/advisories) · [v2.12.3](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.12.3) · [v2.13.0](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.13.0) · [v2.14.0](https://github.com/HyNetworks/hysteria/releases/tag/app/v2.14.0)
 
 推荐版本只是诊断建议，不是安装版本锁定，也不代表该范围内所有版本都存在同一种漏洞。面板仍调用官方安装器安装或更新内核；默认服务端配置不启用 sniff/ACL，不会因为提升推荐版本而改写现有配置。
 
-菜单 `8` 还会独立记录 Hysteria2 `Toolchain` 中的 Go 构建版本和本机 `ca-certificates` 包版本，检查上述证书安全公告。Go 开发版/厂商后缀、命令失败、缺少工具、无法读取或未覆盖的发行版均提示 `WARN` / 状态未知，不以当前内核版本或 HTTPS 偶然可连通代替修复核验。Ubuntu 使用 `dpkg --compare-versions` 按对应发行版比较包版本；其他发行版只报告可读取的包版本并提示人工核对。检查不联网刷新索引、不安装软件包、不修改源或 TLS 设置；报告中的更新命令仅供用户确认后手动执行。自定义/内置 CA 库仍需单独检查。
+菜单 `8` 还会独立记录 Hysteria2 `Toolchain` 中的 Go 构建版本和本机 `ca-certificates` 包版本，检查上述证书安全公告。官方版本字段可带构建平台，例如 `go1.26.11 linux/amd64`。开发版、厂商版本后缀或读取失败时，工具链状态显示 `WARN`。Ubuntu 使用 `dpkg --compare-versions` 按对应发行版比较 CA 包版本。其他发行版和自定义或内置 CA 库需单独核对。
 
 Hysteria2 2.12.2 增加了 `quic.disableStatelessReset` 作为兼容性开关。面板不会默认写入该选项，保持 Stateless Reset 启用，以保留移动端休眠后的快速重连能力；只有确认特定网络环境与 Stateless Reset 冲突时，才建议手动设为 `true` 进行排障。
 
@@ -299,7 +299,7 @@ namei -l /etc/hysteria/config.yaml
 
 ### 8.5 Windows Sing-box TUN 高 CPU / Winsock 10055
 
-2026-10-03 的[上游用户报告 #4602](https://github.com/SagerNet/sing-box/issues/4602)描述了 Windows/SFW `1.14.2` 在 TUN 模式下出现大量 IPv6 UDP 连接和 Winsock `10055` 的现象；报告者关闭 Teredo 后现象停止。截至 2026-10-31，该报告仍未关闭，根因和影响范围尚未确认。`1.14.4` 虽有 TUN 和连接清理改进，但没有确认解决此报告，不能据此断言面板模板有问题或该故障已修复。
+上游用户报告描述了 Windows/SFW `1.14.2` 在 TUN 模式下出现大量 IPv6 UDP 连接和 Winsock `10055` 的现象。报告者关闭 Teredo 后现象停止。截至 2026-12-01，该报告仍开放，根因和影响范围待确认。 [上游用户报告 #4602](https://github.com/SagerNet/sing-box/issues/4602)
 
 - 先记录客户端/内核版本、是否使用 TUN、最近日志及资源占用；同一节点临时改用非 TUN 系统代理，对比问题是否只在 TUN 下出现。
 - 可只读检查 Teredo 状态：`netsh interface teredo show state`。仅当症状与报告一致时，在维护窗口由用户决定是否做可恢复的 Teredo 对照测试；先记录原配置，测试后恢复，不直接关闭系统 IPv6。

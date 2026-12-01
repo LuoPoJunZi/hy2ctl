@@ -8,7 +8,7 @@
 # 交互式主面板不启用全局 errexit，各外部命令在对应流程中显式处理失败与回滚。
 
 # --- 1. 全局变量与颜色输出 ---
-sh_ver="v26.11.10"
+sh_ver="v26.12.1"
 
 _red="\033[0;31m"
 _green="\033[0;32m"
@@ -28,7 +28,7 @@ PANEL_TARGET_BIN="/usr/local/bin/hy2"
 PANEL_BACKUP_PREFIX="/usr/local/bin/hy2.bak"
 HY2_INSTALL_URL="https://get.hy2.sh/"
 HY2_SECURITY_BASELINE_VERSION="2.9.2"
-RECOMMENDED_HY2_VERSION="2.13.0"
+RECOMMENDED_HY2_VERSION="2.14.0"
 DEFAULT_PORT=8443
 DEFAULT_MASQUERADE_URL="https://bing.com"
 DEFAULT_SELF_SNI="bing.com"
@@ -122,11 +122,12 @@ get_hy2_core_version() {
 
 get_hy2_go_version() {
     local version_output line
+    local toolchain_pattern='^Toolchain:[[:blank:]]*(go1\.[0-9]+\.[0-9]+)([[:blank:]]+[a-z0-9]+/[a-z0-9]+)?[[:space:]]*$'
     command -v hysteria >/dev/null 2>&1 || return 1
     version_output="$(hysteria version 2>/dev/null)" || return 1
     while IFS= read -r line; do
-        # 只信版本命令的明确字段；不从库版本、开发版或厂商后缀猜测修复状态。
-        if [[ "${line}" =~ ^Toolchain:[[:space:]]*(go1\.[0-9]+\.[0-9]+)[[:space:]]*$ ]]; then
+        # 官方构建可在版本后附带构建平台，例如 go1.26.11 linux/amd64。
+        if [[ "${line}" =~ ${toolchain_pattern} ]]; then
             printf '%s\n' "${BASH_REMATCH[1]}"
             return 0
         fi
@@ -1527,7 +1528,7 @@ render_singbox_full_template() {
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.4 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  Sing-box 建议使用 1.14.6 或更新稳定版，并核对实际运行的客户端内核。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 
@@ -1988,7 +1989,10 @@ diagnostic_check_core() {
             diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}。"
         else
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于建议版本 v${RECOMMENDED_HY2_VERSION}。"
-            update_reason="获得 QUIC 嗅探与域名 ACL 兼容修复，并更新 Chrome QUIC 指纹模仿"
+            update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复"
+            if ! version_at_least "${core_version}" "2.13.0"; then
+                update_reason="获得 QUIC 嗅探与域名 ACL 兼容修复、Chrome QUIC 指纹更新，同时${update_reason}"
+            fi
             if ! version_at_least "${core_version}" "2.12.3"; then
                 update_reason="修复 HTTP 代理传输 10 秒断开与 Linux 端口跳跃误重定向出站 UDP 等问题，同时${update_reason}"
             fi
@@ -2269,8 +2273,26 @@ get_linux_mptcp_state() {
     esac
 }
 
+get_ubuntu_kernel_patch_baseline() {
+    local os_id="$1" os_version="$2" kernel_release="$3" package_info="$4"
+    local abi flavor package_version
+    # USN-9018-1: https://ubuntu.com/security/notices/USN-9018-1
+    [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 ]] || return 1
+    [[ "${kernel_release}" =~ ^7\.0\.0-([0-9]+)-(generic|oracle)(-64k)?$ ]] || return 1
+    abi="${BASH_REMATCH[1]}"
+    flavor="${BASH_REMATCH[2]}"
+    [[ "${package_info}" == "linux-image-${kernel_release} "* ]] || return 1
+    package_version="${package_info#* }"
+    [[ "${package_version}" =~ ^7\.0\.0-${abi}\.[0-9]+$ ]] || return 1
+    case "${flavor}" in
+        generic) printf '%s\n' '7.0.0-43.43' ;;
+        oracle) printf '%s\n' '7.0.0-1016.18' ;;
+    esac
+}
+
 diagnostic_check_kernel_security() {
     local system kernel_release os_id os_version package_info mptcp_state command_hint
+    local patch_level=WARN patch_message baseline mptcp_message
     if ! system="$(uname -s 2>/dev/null)" || [[ "${system}" != Linux ]]; then
         diagnostic_print_result "WARN" "当前环境非 Linux 或系统类型未知，无法核验 CVE-2026-98432 系统内核修复状态。"
         diagnostic_add_item \
@@ -2283,22 +2305,38 @@ diagnostic_check_kernel_security() {
     os_id="$(diagnostic_os_release_field ID)" || os_id=unknown
     os_version="$(diagnostic_os_release_field VERSION_ID)" || os_version=unknown
     if kernel_release="$(uname -r 2>/dev/null)" && is_valid_linux_kernel_release "${kernel_release}"; then
-        diagnostic_print_result "WARN" "运行中的 Linux 内核: ${kernel_release}（${os_id} ${os_version}）；CVE-2026-98432 修复状态需按发行版公告核验。"
+        patch_message="运行中的 Linux 内核: ${kernel_release}（${os_id} ${os_version}）。CVE-2026-98432 修复状态需按发行版公告核验。"
         package_info="$(get_running_kernel_package "${kernel_release}")" || package_info="运行内核包未知（工具缺失、容器或自编译内核等需人工核对）"
+        if baseline="$(get_ubuntu_kernel_patch_baseline "${os_id}" "${os_version}" "${kernel_release}" "${package_info}")" &&
+            command -v dpkg >/dev/null 2>&1; then
+            if dpkg --compare-versions "${package_info#* }" ge "${baseline}" 2>/dev/null; then
+                patch_level=OK
+                patch_message="运行中的 Linux 内核: ${kernel_release}（${os_id} ${os_version}）。映像包达到 CVE-2026-98432 修复基线 ${baseline}（USN-9018-1，按包版本核对）。"
+            elif [[ $? -eq 1 ]]; then
+                patch_message="运行中的 Linux 内核: ${kernel_release}（${os_id} ${os_version}）。映像包低于 CVE-2026-98432 修复基线 ${baseline}（USN-9018-1）。"
+            fi
+        fi
     else
-        diagnostic_print_result "WARN" "运行中的 Linux 内核版本未知（${os_id} ${os_version}）；无法确认 CVE-2026-98432 修复状态。"
+        patch_message="运行中的 Linux 内核版本未知（${os_id} ${os_version}），无法确认 CVE-2026-98432 修复状态。"
         package_info="运行内核包未知"
     fi
+    diagnostic_print_result "${patch_level}" "${patch_message}"
     printf '  对应运行内核包: %s\n' "${package_info}"
     diagnostic_log "running_kernel_package=${package_info}"
 
     if ! mptcp_state="$(get_linux_mptcp_state)"; then
         diagnostic_print_result "WARN" "MPTCP 状态未知（接口缺失、不可读或内容异常）；不能据此判定系统内核已修复。"
-    elif [[ "${mptcp_state}" == 0 ]]; then
-        diagnostic_print_result "WARN" "内核 MPTCP 开关: 0（已关闭）；关闭 MPTCP 不等于修复 CVE-2026-98432，普通 IPv4 TCP 仍需核验。"
     else
-        diagnostic_print_result "WARN" "内核 MPTCP 开关: 1（已启用）；不代表存在实际 MPTCP 监听，需核对 IPv4 TCP 服务与系统内核补丁。"
+        if [[ "${mptcp_state}" == 0 ]]; then
+            mptcp_message="内核 MPTCP 开关: 0（已关闭）。关闭 MPTCP 仅是缓解措施，补丁由内核检查单独核验。"
+        else
+            mptcp_message="内核 MPTCP 开关: 1（已启用）。实际 MPTCP 监听与公网暴露需分别核对。"
+        fi
+        printf '  %s\n' "${mptcp_message}"
+        diagnostic_log "${mptcp_message}"
     fi
+
+    [[ "${patch_level}" == OK ]] && return 0
 
     command_hint="uname -r；按 ${os_id} 官方公告核对 CVE-2026-98432 与实际内核分支"
     if [[ "${os_id}" == ubuntu ]]; then

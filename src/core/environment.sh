@@ -57,11 +57,12 @@ get_hy2_core_version() {
 
 get_hy2_go_version() {
     local version_output line
+    local toolchain_pattern='^Toolchain:[[:blank:]]*(go1\.[0-9]+\.[0-9]+)([[:blank:]]+[a-z0-9]+/[a-z0-9]+)?[[:space:]]*$'
     command -v hysteria >/dev/null 2>&1 || return 1
     version_output="$(hysteria version 2>/dev/null)" || return 1
     while IFS= read -r line; do
-        # 只信版本命令的明确字段；不从库版本、开发版或厂商后缀猜测修复状态。
-        if [[ "${line}" =~ ^Toolchain:[[:space:]]*(go1\.[0-9]+\.[0-9]+)[[:space:]]*$ ]]; then
+        # 官方构建可在版本后附带构建平台，例如 go1.26.11 linux/amd64。
+        if [[ "${line}" =~ ${toolchain_pattern} ]]; then
             printf '%s\n' "${BASH_REMATCH[1]}"
             return 0
         fi

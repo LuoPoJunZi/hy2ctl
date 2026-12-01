@@ -78,7 +78,7 @@ bash scripts/benchmark.sh <(git show HEAD:hy2.sh) 30
 
 `tests/unit/trust_diagnostics.bats` 使用临时 `HY2_OS_RELEASE_FILE` 和模拟的版本/包查询，覆盖 Go 维护分支边界、未知/失败/开发版构建、Ubuntu 各发行版基线、包版本比较失败、缺少工具及不执行 os-release 内容。仅模拟包查询与更新命令，不访问网络或安装真实软件包；其他发行版不能按 Ubuntu 基线判为安全。客户端测试同时覆盖 CA 与自签模式的通用安全提醒，并继续校验证书固定导出。
 
-`tests/unit/kernel_diagnostics.bats` 使用模拟的 uname / dpkg-query / RPM 和临时 `HY2_MPTCP_ENABLED_FILE`，覆盖 oracle 映像包、unsigned 包回退、只查询运行版本、失败/异常包信息、MPTCP 启用/关闭/缺失/异常与读取失败。包管理写入、网络、sysctl、防火墙、重启和 Go/Hysteria 版本探测均被模拟拦截；即使包版本很新或 MPTCP 已关闭，系统内核补丁也不能自动判为已修复。菜单 8 的集成测试验证内核检查与信任检查进入同一份菜单 9 报告。
+`tests/unit/kernel_diagnostics.bats` 使用模拟的 uname / dpkg-query / dpkg / RPM 和临时 `HY2_MPTCP_ENABLED_FILE`，覆盖 Ubuntu 26.04 分支基线、只查询运行版本、unsigned 包回退、未知映像和比较失败，以及 MPTCP 读取边界。包管理写入、网络、sysctl、防火墙、重启和 Go/Hysteria 版本探测均被模拟拦截。菜单 8 的集成测试验证内核检查与信任检查进入同一份菜单 9 报告。
 
 快照/恢复测试必须覆盖末项复制失败、当前指针发布失败、旧格式兼容、损坏指针拒绝、当前/手动快照清理保护以及服务重启后退出；IP 测试覆盖两种地址族、IPv6 压缩/嵌入格式、错误页面、部分响应、本机回退与公网诊断分级。Bats 新增用例不能只修改断言使错误输出“通过”；应先复现失败再验证修复。
 
@@ -98,7 +98,7 @@ REQUIRE_SING_BOX_CHECK=1 bash scripts/verify.sh client-render
 
 完整检查要求安装 Bash、Git、ShellCheck、Bats、Python 3、OpenSSL 及常用 Unix 工具。CI 通过 `scripts/install-test-sing-box.sh` 下载并校验固定版本 Sing-box。`PYTHON_BIN`、`SING_BOX_BIN` 可指定本机工具路径；未提供 Sing-box 时普通客户端检查允许跳过原生检查，发布验证必须设置 `REQUIRE_SING_BOX_CHECK=1`。
 
-Sing-box 测试安装器默认固定 `1.14.4`，可显式传入 `1.14.0` 检查最低语法兼容；`1.14.0` 仅为测试目标，不是当前安全推荐版本。当前只允许这两个版本及其已审核的官方 Linux amd64 附件 SHA-256，其他版本在下载前拒绝。Ubuntu CI 同时验证 `1.14.0` / `1.14.4`，Debian 和发布验证默认使用 `1.14.4`。更新时核对官方附件摘要，不自动追随 latest 或 alpha。Lint 限定只读权限、20 分钟任务上限，并取消同一 PR/分支的过期运行；发布验证仍必须在判断是否发版之前完整执行。
+Sing-box 测试安装器默认固定 `1.14.6`，可显式传入 `1.14.0` 检查最低语法兼容。脚本按版本核对官方 Linux amd64 附件 SHA-256。Ubuntu CI 同时验证 `1.14.0` / `1.14.6`，Debian 和发布验证默认使用 `1.14.6`。更新时核对官方附件摘要。Lint 限定只读权限和 20 分钟任务上限，并取消同一 PR 或分支的过期运行。自动发布在确定是否发版之前执行完整验证。
 
 `scripts/smoke-e2e.sh` 保留为旧入口的兼容包装，实际用例为 `tests/e2e/smoke.sh`。
 

@@ -18,7 +18,10 @@ diagnostic_check_core() {
             diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}。"
         else
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于建议版本 v${RECOMMENDED_HY2_VERSION}。"
-            update_reason="获得 QUIC 嗅探与域名 ACL 兼容修复，并更新 Chrome QUIC 指纹模仿"
+            update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复"
+            if ! version_at_least "${core_version}" "2.13.0"; then
+                update_reason="获得 QUIC 嗅探与域名 ACL 兼容修复、Chrome QUIC 指纹更新，同时${update_reason}"
+            fi
             if ! version_at_least "${core_version}" "2.12.3"; then
                 update_reason="修复 HTTP 代理传输 10 秒断开与 Linux 端口跳跃误重定向出站 UDP 等问题，同时${update_reason}"
             fi

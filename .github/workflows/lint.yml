@@ -33,8 +33,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.14.0 只验证最低语法兼容；1.14.4 为当前稳定版验证目标。
-        sing-box: ['1.14.0', '1.14.4']
+        # 1.14.0 验证最低语法兼容性，1.14.6 验证当前稳定版。
+        sing-box: ['1.14.0', '1.14.6']
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

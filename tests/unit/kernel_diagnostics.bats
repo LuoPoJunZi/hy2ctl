@@ -37,6 +37,11 @@ mock_kernel_environment() {
     [[ "${!#}" == "linux-image-${test_kernel_release}" ]] || return 1
     printf 'installed linux-image-%s %s\n' "${test_kernel_release}" "${test_kernel_package_version}"
   }
+  dpkg() {
+    printf '%s\n' "$*" >> "${TEST_TMP_DIR}/package-comparisons"
+    [[ "$*" == "--compare-versions ${test_kernel_package_version} ge ${test_kernel_baseline:-7.0.0-1016.18}" ]] || return 2
+    return "${test_kernel_compare_status:-1}"
+  }
   rpm() { return 1; }
   apt-get() { kernel_forbidden_call apt-get "$@"; }
   dnf() { kernel_forbidden_call dnf "$@"; }
@@ -52,29 +57,84 @@ mock_kernel_environment() {
   diagnostic_reset_context
 }
 
-@test "kernel diagnostics should record the running oracle kernel without claiming patch verification" {
+@test "kernel diagnostics should warn when the running Oracle image is below its official baseline" {
   mock_kernel_environment
   diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
   [ "${DIAG_OK_COUNT}" -eq 0 ]
-  [ "${DIAG_WARN_COUNT}" -eq 2 ]
+  [ "${DIAG_WARN_COUNT}" -eq 1 ]
   grep -Fq '7.0.0-1015-oracle' "${DIAG_FILE}"
   grep -Fq 'linux-image-7.0.0-1015-oracle 7.0.0-1015.17' "${DIAG_FILE}"
   grep -Fq 'ubuntu 26.04' "${DIAG_FILE}"
-  grep -Fq 'CVE-2026-98432' "${DIAG_FILE}"
-  grep -Fq '不代表存在实际 MPTCP 监听' "${DIAG_FILE}"
+  grep -Fq '低于 CVE-2026-98432 修复基线 7.0.0-1016.18' "${DIAG_FILE}"
+  grep -Fq '内核 MPTCP 开关: 1' "${DIAG_FILE}"
   grep -Fq 'linux-image-7.0.0-1015-oracle' "${TEST_TMP_DIR}/package-queries"
   [[ "${DIAG_SUGGESTIONS[0]}" == *'正式安全更新'* && "${DIAG_SUGGESTIONS[0]}" == *'重启'* ]]
 }
 
-@test "disabled MPTCP and a newer kernel package should not prove the kernel CVE fixed" {
+@test "Ubuntu 26.04 generic, Oracle and 64k images should use their own package baselines" {
   mock_kernel_environment
+  local flavor
+  local test_kernel_baseline test_kernel_compare_status=0
+  for flavor in generic generic-64k oracle oracle-64k; do
+    case "${flavor}" in
+      generic*)
+        test_kernel_release="7.0.0-43-${flavor}"
+        test_kernel_package_version=7.0.0-43.43
+        test_kernel_baseline=7.0.0-43.43
+        ;;
+      oracle*)
+        test_kernel_release="7.0.0-1017-${flavor}"
+        test_kernel_package_version=7.0.0-1017.19
+        test_kernel_baseline=7.0.0-1016.18
+        ;;
+    esac
+    diagnostic_reset_context
+    diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
+    [ "${DIAG_OK_COUNT}" -eq 1 ]
+    [ "${DIAG_WARN_COUNT}" -eq 0 ]
+    [ "${#DIAG_SUGGESTIONS[@]}" -eq 0 ]
+    grep -Fq "达到 CVE-2026-98432 修复基线 ${test_kernel_baseline}" "${DIAG_FILE}"
+    grep -Fq "linux-image-${test_kernel_release} ${test_kernel_package_version}" "${DIAG_FILE}"
+  done
+}
+
+@test "disabled MPTCP does not resolve patch status for unverified images" {
+  mock_kernel_environment
+  local os kernel version
   printf '0\n' > "${HY2_MPTCP_ENABLED_FILE}"
-  test_kernel_release=99.0.0-9999-generic
-  test_kernel_package_version=99.0.0-9999.9999
+  while read -r os kernel version; do
+    printf 'ID=ubuntu\nVERSION_ID="%s"\n' "${os}" > "${HY2_OS_RELEASE_FILE}"
+    test_kernel_release="${kernel}"
+    test_kernel_package_version="${version}"
+    diagnostic_reset_context
+    diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
+    [ "${DIAG_OK_COUNT}" -eq 0 ]
+    [ "${DIAG_WARN_COUNT}" -eq 1 ]
+    grep -Fq '关闭 MPTCP 仅是缓解措施' "${DIAG_FILE}"
+    grep -Fq '修复状态需按发行版公告核验' "${DIAG_FILE}"
+  done <<'CASES'
+24.04 7.0.0-1016-oracle 7.0.0-1016.18
+26.04 99.0.0-9999-generic 99.0.0-9999.9999
+26.04 7.0.0-1017-aws 7.0.0-1017.18
+26.04 7.0.0-1015-oracle 7.0.0-1016.18
+26.04 7.0.0-1016-oracle 7.0.0-1016.18+custom
+CASES
+  [ ! -e "${TEST_TMP_DIR}/package-comparisons" ]
+}
+
+@test "failed or unavailable dpkg comparison should leave the patch status unknown" {
+  mock_kernel_environment
+  local test_kernel_compare_status=2
+  test_kernel_release=7.0.0-1016-oracle
+  test_kernel_package_version=7.0.0-1016.18
   diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
   [ "${DIAG_OK_COUNT}" -eq 0 ]
-  [ "${DIAG_WARN_COUNT}" -eq 2 ]
-  grep -Fq '关闭 MPTCP 不等于修复' "${DIAG_FILE}"
+  grep -Fq '修复状态需按发行版公告核验' "${DIAG_FILE}"
+
+  command() { [[ "${2:-}" != dpkg ]] || return 1; builtin command "$@"; }
+  diagnostic_reset_context
+  diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
+  [ "${DIAG_OK_COUNT}" -eq 0 ]
   grep -Fq '修复状态需按发行版公告核验' "${DIAG_FILE}"
 }
 

@@ -2,7 +2,7 @@
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.4 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  Sing-box 建议使用 1.14.6 或更新稳定版，并核对实际运行的客户端内核。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 

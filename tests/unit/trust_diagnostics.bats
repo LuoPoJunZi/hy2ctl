@@ -54,6 +54,10 @@ mock_ubuntu_trust() {
   run get_hy2_go_version
   [ "${status}" -eq 0 ]
   [ "${output}" = go1.27.3 ]
+  hysteria() { printf 'Version:\tv2.14.0\nToolchain:\tgo1.26.11 linux/amd64\nPlatform:\tlinux\nArchitecture:\tarm64\n'; }
+  run get_hy2_go_version
+  [ "${status}" -eq 0 ]
+  [ "${output}" = go1.26.11 ]
   hysteria() { printf 'Version: v2.13.0\nLibraries: go1.27.3\n'; }
   run get_hy2_go_version
   [ "${status}" -ne 0 ]
@@ -62,13 +66,13 @@ mock_ubuntu_trust() {
 
 @test "Go build probe should reject failed commands and non-release toolchains" {
   local toolchain
-  for toolchain in unknown go1.27rc3 go1.28.0rc1 go1.27.3-custom; do
+  for toolchain in unknown go1.27rc3 go1.28.0rc1 go1.27.3-custom 'go1.26.11 custom' 'go1.26.11-custom linux/amd64' 'go1.26.11 linux/amd64 extra'; do
     hysteria() { printf 'Toolchain: %s\n' "${toolchain}"; }
     run get_hy2_go_version
     [ "${status}" -ne 0 ]
     [ -z "${output}" ]
   done
-  hysteria() { printf 'Toolchain: go1.27.3\n'; return 1; }
+  hysteria() { printf 'Toolchain: go1.26.11 linux/amd64\n'; return 1; }
   run get_hy2_go_version
   [ "${status}" -ne 0 ]
   [ -z "${output}" ]
