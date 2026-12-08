@@ -6,7 +6,7 @@ service_control_menu() {
     while true; do
         clear
         print_line
-        echo -e "               ${_green}--- 服务控制 ---${_plain}"
+        echo -e "                ${_green}--- 服务启停控制 ---${_plain}"
         print_line
         echo -e "    (1) 启动服务"
         echo -e "    (2) 停止服务"

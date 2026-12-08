@@ -8,7 +8,7 @@
 # 交互式主面板不启用全局 errexit，各外部命令在对应流程中显式处理失败与回滚。
 
 # --- 1. 全局变量与颜色输出 ---
-sh_ver="v26.12.1"
+sh_ver="v26.12.8"
 
 _red="\033[0;31m"
 _green="\033[0;32m"
@@ -1747,7 +1747,7 @@ show_info() {
 show_cheatsheet() {
     clear
     print_line
-    echo -e "               ${_green}--- 常用指令速查 ---${_plain}"
+    echo -e "                ${_green}--- 常用指令速查 ---${_plain}"
     print_line
     echo -e "${_green}[服务器管理]${_plain}"
     echo -e "bash <(curl -fsSL https://raw.githubusercontent.com/LuoPoJunZi/hy2ctl/main/install.sh)"
@@ -1887,7 +1887,7 @@ update_panel_script() {
 show_update_menu() {
     clear
     print_line
-    echo -e "              ${_green}--- 面板与内核更新 ---${_plain}"
+    echo -e "                ${_green}--- 面板内核更新 ---${_plain}"
     print_line
     echo -e "    (1) 安装/更新 Hysteria2 内核"
     echo -e "    (2) 更新 hy2ctl 管理面板"
@@ -2405,7 +2405,7 @@ show_diagnostics() {
 
     clear
     print_line
-    echo -e "             ${_green}--- 一键环境诊断 ---${_plain}"
+    echo -e "                ${_green}--- 一键环境诊断 ---${_plain}"
     print_line
     if [[ -n "${DIAG_FILE}" ]]; then
         diagnostic_log "=== hy2ctl Diagnose @ ${DIAG_TIMESTAMP} ==="
@@ -2437,7 +2437,7 @@ show_diagnostics() {
 show_latest_diagnostics_report() {
     clear
     print_line
-    echo -e "            ${_green}--- 最近诊断报告 ---${_plain}"
+    echo -e "                ${_green}--- 最近诊断报告 ---${_plain}"
     print_line
     if [[ ! -f "${HY2_DIAG_LATEST}" ]]; then
         err "未找到最近诊断报告。请先执行菜单 (8) 一键环境诊断。"
@@ -2612,11 +2612,11 @@ show_backup_restore_menu() {
     while true; do
         clear
         print_line
-        echo -e "           ${_green}--- 配置备份与恢复 ---${_plain}"
+        echo -e "                ${_green}--- 配置备份恢复 ---${_plain}"
         print_line
         echo -e "    (1) 创建手动备份"
-        echo -e "    (2) 恢复最近手动备份"
-        echo -e "    (3) 查看手动备份列表"
+        echo -e "    (2) 恢复最近备份"
+        echo -e "    (3) 查看备份列表"
         echo -e "    (0) 返回主菜单"
         print_line
         read_input " => 请选择操作 [0-3]: " action || return 0
@@ -2650,7 +2650,7 @@ service_control_menu() {
     while true; do
         clear
         print_line
-        echo -e "               ${_green}--- 服务控制 ---${_plain}"
+        echo -e "                ${_green}--- 服务启停控制 ---${_plain}"
         print_line
         echo -e "    (1) 启动服务"
         echo -e "    (2) 停止服务"
@@ -2705,7 +2705,7 @@ service_control_menu() {
 render_main_menu() {
     clear
     print_line
-    echo -e "  ${_green}hy2ctl 管理面板 ${sh_ver} |  快捷启动: hy2${_plain}"
+    echo -e "  ${_green}hy2ctl 管理面板 ${sh_ver} | 快捷启动: hy2${_plain}"
     print_line
 
     local status="${_red}未运行${_plain}"
@@ -2721,20 +2721,25 @@ render_main_menu() {
 
     echo -e "  内核版本: ${core_version}    服务状态: ${status}"
     print_sub_line
-    echo -e "  节点核心管理"
-    echo -e "    (1)  节点配置（CA / 自签）"
-    echo -e "    (2)  客户端配置与分享"
+    echo -e "  节点管理"
+    echo -e "    (1)  节点参数配置"
+    echo -e "    (2)  客户端与分享"
     echo -e ""
-    echo -e "  服务运行控制"
-    echo -e "    (3)  服务启动与控制"
+    echo -e "  服务控制"
+    echo -e "    (3)  服务启停控制"
     echo -e "    (4)  实时运行日志"
     echo -e "    (5)  完全卸载清理"
+    echo -e ""
+    echo -e "  诊断工具"
     echo -e "    (6)  常用指令速查"
-    echo -e "    (7)  Sing-box 完整模板"
+    echo -e "    (7)  Sing-box 模板"
     echo -e "    (8)  一键环境诊断"
     echo -e "    (9)  最近诊断报告"
-    echo -e "    (10) 配置备份与恢复"
-    echo -e "    (11) 面板与内核更新"
+    echo -e ""
+    echo -e "  维护更新"
+    echo -e "    (10) 配置备份恢复"
+    echo -e "    (11) 面板内核更新"
+    echo -e ""
     echo -e "    (0)  退出面板"
     print_line
 }

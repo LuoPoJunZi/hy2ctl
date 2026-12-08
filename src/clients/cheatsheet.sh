@@ -4,7 +4,7 @@
 show_cheatsheet() {
     clear
     print_line
-    echo -e "               ${_green}--- 常用指令速查 ---${_plain}"
+    echo -e "                ${_green}--- 常用指令速查 ---${_plain}"
     print_line
     echo -e "${_green}[服务器管理]${_plain}"
     echo -e "bash <(curl -fsSL https://raw.githubusercontent.com/LuoPoJunZi/hy2ctl/main/install.sh)"

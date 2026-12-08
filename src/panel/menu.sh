@@ -4,7 +4,7 @@
 render_main_menu() {
     clear
     print_line
-    echo -e "  ${_green}hy2ctl 管理面板 ${sh_ver} |  快捷启动: hy2${_plain}"
+    echo -e "  ${_green}hy2ctl 管理面板 ${sh_ver} | 快捷启动: hy2${_plain}"
     print_line
 
     local status="${_red}未运行${_plain}"
@@ -20,20 +20,25 @@ render_main_menu() {
 
     echo -e "  内核版本: ${core_version}    服务状态: ${status}"
     print_sub_line
-    echo -e "  节点核心管理"
-    echo -e "    (1)  节点配置（CA / 自签）"
-    echo -e "    (2)  客户端配置与分享"
+    echo -e "  节点管理"
+    echo -e "    (1)  节点参数配置"
+    echo -e "    (2)  客户端与分享"
     echo -e ""
-    echo -e "  服务运行控制"
-    echo -e "    (3)  服务启动与控制"
+    echo -e "  服务控制"
+    echo -e "    (3)  服务启停控制"
     echo -e "    (4)  实时运行日志"
     echo -e "    (5)  完全卸载清理"
+    echo -e ""
+    echo -e "  诊断工具"
     echo -e "    (6)  常用指令速查"
-    echo -e "    (7)  Sing-box 完整模板"
+    echo -e "    (7)  Sing-box 模板"
     echo -e "    (8)  一键环境诊断"
     echo -e "    (9)  最近诊断报告"
-    echo -e "    (10) 配置备份与恢复"
-    echo -e "    (11) 面板与内核更新"
+    echo -e ""
+    echo -e "  维护更新"
+    echo -e "    (10) 配置备份恢复"
+    echo -e "    (11) 面板内核更新"
+    echo -e ""
     echo -e "    (0)  退出面板"
     print_line
 }

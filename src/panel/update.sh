@@ -109,7 +109,7 @@ update_panel_script() {
 show_update_menu() {
     clear
     print_line
-    echo -e "              ${_green}--- 面板与内核更新 ---${_plain}"
+    echo -e "                ${_green}--- 面板内核更新 ---${_plain}"
     print_line
     echo -e "    (1) 安装/更新 Hysteria2 内核"
     echo -e "    (2) 更新 hy2ctl 管理面板"

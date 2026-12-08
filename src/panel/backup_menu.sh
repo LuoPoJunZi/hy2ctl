@@ -6,11 +6,11 @@ show_backup_restore_menu() {
     while true; do
         clear
         print_line
-        echo -e "           ${_green}--- 配置备份与恢复 ---${_plain}"
+        echo -e "                ${_green}--- 配置备份恢复 ---${_plain}"
         print_line
         echo -e "    (1) 创建手动备份"
-        echo -e "    (2) 恢复最近手动备份"
-        echo -e "    (3) 查看手动备份列表"
+        echo -e "    (2) 恢复最近备份"
+        echo -e "    (3) 查看备份列表"
         echo -e "    (0) 返回主菜单"
         print_line
         read_input " => 请选择操作 [0-3]: " action || return 0

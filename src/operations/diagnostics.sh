@@ -6,7 +6,7 @@ show_diagnostics() {
 
     clear
     print_line
-    echo -e "             ${_green}--- 一键环境诊断 ---${_plain}"
+    echo -e "                ${_green}--- 一键环境诊断 ---${_plain}"
     print_line
     if [[ -n "${DIAG_FILE}" ]]; then
         diagnostic_log "=== hy2ctl Diagnose @ ${DIAG_TIMESTAMP} ==="
@@ -38,7 +38,7 @@ show_diagnostics() {
 show_latest_diagnostics_report() {
     clear
     print_line
-    echo -e "            ${_green}--- 最近诊断报告 ---${_plain}"
+    echo -e "                ${_green}--- 最近诊断报告 ---${_plain}"
     print_line
     if [[ ! -f "${HY2_DIAG_LATEST}" ]]; then
         err "未找到最近诊断报告。请先执行菜单 (8) 一键环境诊断。"
