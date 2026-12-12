@@ -206,7 +206,7 @@ assert_contains "${security_notice_output}" "26.10.21（已转为正式版）" "
 assert_contains "${security_notice_output}" "26.10.29 已因 Linux MPTCP 风险撤版" "Xray withdrawn version warning missing"
 assert_contains "${security_notice_output}" "26.11.9 或更新稳定版" "Xray stable recommendation missing"
 assert_contains "${security_notice_output}" "关闭 MPTCP 仅缓解风险" "MPTCP mitigation must not imply a kernel fix"
-assert_contains "${security_notice_output}" "Sing-box 建议使用 1.14.6 或更新稳定版" "Sing-box stable recommendation missing"
+assert_contains "${security_notice_output}" "Sing-box 建议使用 1.14.9 或更新稳定版" "Sing-box stable recommendation missing"
 assert_contains "${security_notice_output}" "完整模板最低 1.14.0" "Sing-box compatibility minimum missing"
 assert_contains "${security_notice_output}" "不是当前安全建议" "compatibility must not imply a security recommendation"
 if [[ "${security_notice_output}" == *"预发布安全修复"* ]]; then

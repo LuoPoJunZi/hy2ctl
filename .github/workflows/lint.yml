@@ -33,11 +33,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.14.0 验证最低语法兼容性，1.14.6 验证当前稳定版。
-        sing-box: ['1.14.0', '1.14.6']
+        # 1.14.0 验证最低语法兼容性，1.14.9 验证当前稳定版。
+        sing-box: ['1.14.0', '1.14.9']
     steps:
       - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install dependencies
         run: sudo apt-get update && sudo apt-get install -y shellcheck bats python3 curl
@@ -57,7 +57,7 @@ jobs:
         run: apt-get update && apt-get install -y bash git shellcheck bats grep sed gawk coreutils python3 curl ca-certificates
 
       - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pinned sing-box test binary
         run: bash scripts/install-test-sing-box.sh

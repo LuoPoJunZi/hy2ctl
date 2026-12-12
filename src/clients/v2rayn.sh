@@ -49,6 +49,8 @@ print_client_security_notice() {
     echo -e "  MPTCP 缓解说明：https://github.com/XTLS/Xray-core/releases/tag/v26.10.31"
     echo -e "  关闭 MPTCP 仅缓解风险，相关 Linux / Android 系统仍需核对系统内核补丁。"
     echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.11.9"
+    echo -e "  Xray-core 26.11.9 未包含 Hysteria UDP 分片修复，请关注后续稳定版。"
+    echo -e "  https://github.com/XTLS/Xray-core/pull/7591"
     print_singbox_security_notice
     echo -e "  通过 v2rayN 管理 Sing-box 1.14 内核时，请使用 v2rayN >= 7.25.4。"
     echo -e "  客户端内核需在客户端更新；菜单 (11) 更新的是 VPS 面板与 Hysteria2 内核。"

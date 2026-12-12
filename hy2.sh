@@ -8,7 +8,7 @@
 # 交互式主面板不启用全局 errexit，各外部命令在对应流程中显式处理失败与回滚。
 
 # --- 1. 全局变量与颜色输出 ---
-sh_ver="v26.12.8"
+sh_ver="v26.12.12"
 
 _red="\033[0;31m"
 _green="\033[0;32m"
@@ -135,15 +135,19 @@ get_hy2_go_version() {
     return 1
 }
 
-go_version_has_ca_mitigation() {
-    local version="${1#go}"
-    # CVE-2026-111943: https://go.dev/issue/82345
+go_version_meets_patch_baseline() {
+    local version="${1#go}" minimum_126="$2" minimum_127="$3"
     # 必须分别比较维护分支，不能把 go1.27.0 当成高于 go1.26.10 的修复版。
     case "${version}" in
-        1.26.*) version_at_least "${version}" "1.26.10" ;;
-        1.27.*) version_at_least "${version}" "1.27.3" ;;
+        1.26.*) version_at_least "${version}" "${minimum_126}" ;;
+        1.27.*) version_at_least "${version}" "${minimum_127}" ;;
         *) version_at_least "${version}" "1.28.0" ;;
     esac
+}
+
+go_version_has_ca_mitigation() {
+    # CVE-2026-111943: https://go.dev/issue/82345
+    go_version_meets_patch_baseline "$1" "1.26.10" "1.27.3"
 }
 
 version_at_least() {
@@ -1528,7 +1532,8 @@ render_singbox_full_template() {
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.6 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  Sing-box 建议使用 1.14.9 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  1.14.9 修复了 UDP/QUIC 嗅探时的资源耗尽问题，完整模板启用了嗅探。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 
@@ -1615,6 +1620,8 @@ print_client_security_notice() {
     echo -e "  MPTCP 缓解说明：https://github.com/XTLS/Xray-core/releases/tag/v26.10.31"
     echo -e "  关闭 MPTCP 仅缓解风险，相关 Linux / Android 系统仍需核对系统内核补丁。"
     echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.11.9"
+    echo -e "  Xray-core 26.11.9 未包含 Hysteria UDP 分片修复，请关注后续稳定版。"
+    echo -e "  https://github.com/XTLS/Xray-core/pull/7591"
     print_singbox_security_notice
     echo -e "  通过 v2rayN 管理 Sing-box 1.14 内核时，请使用 v2rayN >= 7.25.4。"
     echo -e "  客户端内核需在客户端更新；菜单 (11) 更新的是 VPS 面板与 Hysteria2 内核。"
@@ -1979,15 +1986,14 @@ diagnostic_check_core() {
         core_version="$(get_hy2_core_version 2>/dev/null || true)"
         if [[ -z "${core_version}" ]]; then
             diagnostic_print_result "WARN" "已检测到 Hysteria2 内核，但无法读取版本。"
+            return 0
         elif ! version_at_least "${core_version}" "${HY2_SECURITY_BASELINE_VERSION}"; then
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于安全基线 v${HY2_SECURITY_BASELINE_VERSION}，存在高危安全风险。"
             diagnostic_add_item \
                 "Hysteria2 内核版本存在高危安全风险。" \
                 "立即更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，避免旧版本中的访问控制绕过与拒绝服务风险。" \
                 "菜单 (11) -> 安装/更新 Hysteria2 内核"
-        elif version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
-            diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}。"
-        else
+        elif ! version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于建议版本 v${RECOMMENDED_HY2_VERSION}。"
             update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复"
             if ! version_at_least "${core_version}" "2.13.0"; then
@@ -2000,6 +2006,16 @@ diagnostic_check_core() {
                 "Hysteria2 内核版本较旧。" \
                 "建议更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，${update_reason}。" \
                 "菜单 (11) -> 安装/更新 Hysteria2 内核"
+        fi
+        # 仅对已核对的版本范围提醒，不推测首个包含 #1723 的正式版。
+        if version_at_least "2.14.0" "${core_version}"; then
+            diagnostic_print_result "WARN" "Hysteria2 内核版本: ${core_version}。请核对 UDP 分片修复 #1723，认证后的异常流量可能导致服务崩溃。"
+            diagnostic_add_item \
+                "Hysteria2 UDP 分片修复需要核对。" \
+                "官方 v2.14.0 尚未包含此修复。仅向可信用户分享凭据，待包含修复的稳定版发布后通过菜单 (11) 更新。第三方构建请核对回移补丁。" \
+                "https://github.com/HyNetworks/hysteria/pull/1723"
+        elif version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
+            diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}，达到建议版本。"
         fi
     else
         diagnostic_print_result "FAIL" "未检测到 Hysteria2 内核，请通过菜单 (11) 安装。"
@@ -2148,7 +2164,14 @@ diagnostic_check_public_ip() {
 diagnostic_check_go_trust() {
     local go_version
     command -v hysteria >/dev/null 2>&1 || return 0
-    if ! go_version="$(get_hy2_go_version)"; then
+    go_version="$(get_hy2_go_version)" || go_version=""
+    diagnostic_check_go_ca "${go_version}"
+    diagnostic_check_go_proxy "${go_version}"
+}
+
+diagnostic_check_go_ca() {
+    local go_version="$1"
+    if [[ -z "${go_version}" ]]; then
         diagnostic_print_result "WARN" "Hysteria2 Go 构建版本未知，无法确认 CVE-2026-111943 工具链修复状态。"
     elif go_version_has_ca_mitigation "${go_version}"; then
         diagnostic_print_result "OK" "Hysteria2 Go 构建版本: ${go_version}，达到 CVE-2026-111943 工具链基线（不代表系统 CA 已更新）。"
@@ -2160,6 +2183,22 @@ diagnostic_check_go_trust() {
         "Hysteria2 的 Go 证书验证修复需要核对。" \
         "向内核上游核对 Go 1.26.10 / 1.27.3 或后续修复构建；仅升级系统 Go 不会修复现有二进制。系统 CA 更新也需单独检查，不关闭 TLS 校验。" \
         "hysteria version；公告 https://go.dev/issue/82345；菜单 (11) 检查官方内核更新"
+}
+
+diagnostic_check_go_proxy() {
+    local go_version="$1" issues="CVE-2026-97047 / CVE-2026-97048"
+    if [[ -z "${go_version}" ]]; then
+        diagnostic_print_result "WARN" "Go 构建版本未知，无法核验反向代理修复（${issues}）。"
+    elif go_version_meets_patch_baseline "${go_version}" "1.26.12" "1.27.5"; then
+        diagnostic_print_result "OK" "Hysteria2 构建 ${go_version} 达到 Go 反向代理修复基线（${issues}）。"
+        return 0
+    else
+        diagnostic_print_result "WARN" "Hysteria2 构建 ${go_version} 低于 Go 反向代理修复基线（${issues}）。"
+    fi
+    diagnostic_add_item \
+        "使用代理伪装时，请核对 Go 反向代理资源消耗问题。" \
+        "选择可信的伪装站点。核对 Hysteria2 是否使用 Go 1.26.12 / 1.27.5 或后续修复构建，厂商回移需另行确认。仅升级系统 Go 不会修复现有二进制。" \
+        "hysteria version；https://go.dev/issue/82948 和 https://go.dev/issue/83243"
 }
 
 diagnostic_os_release_field() {
@@ -2290,6 +2329,24 @@ get_ubuntu_kernel_patch_baseline() {
     esac
 }
 
+# USN-9766-1 的 Oracle 条目属于 Ubuntu 24.04，不能用于 26.04。
+diagnostic_check_generic_kernel_update() {
+    local package_info="$1" baseline="7.0.0-48.48" status="无法核验"
+    if [[ -n "$package_info" ]] && command -v dpkg >/dev/null 2>&1; then
+        if dpkg --compare-versions "${package_info#* }" ge "${baseline}" 2>/dev/null; then
+            diagnostic_print_result "OK" "运行内核映像包达到 USN-9766-1 基线 ${baseline}。"
+            return 0
+        elif [[ $? -eq 1 ]]; then
+            status="低于"
+        fi
+    fi
+    diagnostic_print_result "WARN" "运行内核映像包${status} USN-9766-1 基线 ${baseline}。"
+    diagnostic_add_item \
+        "请核对 Ubuntu 26.04 generic 系列内核安全更新。" \
+        "核对运行内核对应的正式映像包。更新系统内核后按公告重启并复查，菜单 (11) 不更新 Linux 系统内核。" \
+        "uname -r；https://ubuntu.com/security/notices/USN-9766-1"
+}
+
 diagnostic_check_kernel_security() {
     local system kernel_release os_id os_version package_info mptcp_state command_hint
     local patch_level=WARN patch_message baseline mptcp_message
@@ -2317,12 +2374,18 @@ diagnostic_check_kernel_security() {
             fi
         fi
     else
+        kernel_release=""
         patch_message="运行中的 Linux 内核版本未知（${os_id} ${os_version}），无法确认 CVE-2026-98432 修复状态。"
         package_info="运行内核包未知"
     fi
     diagnostic_print_result "${patch_level}" "${patch_message}"
     printf '  对应运行内核包: %s\n' "${package_info}"
     diagnostic_log "running_kernel_package=${package_info}"
+
+    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-generic(-64k)?$ ]]; then
+        # 复用上方运行内核与映像包的匹配结果。无法验证包身份时禁止比较。
+        diagnostic_check_generic_kernel_update "${baseline:+${package_info}}"
+    fi
 
     if ! mptcp_state="$(get_linux_mptcp_state)"; then
         diagnostic_print_result "WARN" "MPTCP 状态未知（接口缺失、不可读或内容异常）；不能据此判定系统内核已修复。"

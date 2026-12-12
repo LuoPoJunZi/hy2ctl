@@ -4,7 +4,14 @@
 diagnostic_check_go_trust() {
     local go_version
     command -v hysteria >/dev/null 2>&1 || return 0
-    if ! go_version="$(get_hy2_go_version)"; then
+    go_version="$(get_hy2_go_version)" || go_version=""
+    diagnostic_check_go_ca "${go_version}"
+    diagnostic_check_go_proxy "${go_version}"
+}
+
+diagnostic_check_go_ca() {
+    local go_version="$1"
+    if [[ -z "${go_version}" ]]; then
         diagnostic_print_result "WARN" "Hysteria2 Go 构建版本未知，无法确认 CVE-2026-111943 工具链修复状态。"
     elif go_version_has_ca_mitigation "${go_version}"; then
         diagnostic_print_result "OK" "Hysteria2 Go 构建版本: ${go_version}，达到 CVE-2026-111943 工具链基线（不代表系统 CA 已更新）。"
@@ -16,6 +23,22 @@ diagnostic_check_go_trust() {
         "Hysteria2 的 Go 证书验证修复需要核对。" \
         "向内核上游核对 Go 1.26.10 / 1.27.3 或后续修复构建；仅升级系统 Go 不会修复现有二进制。系统 CA 更新也需单独检查，不关闭 TLS 校验。" \
         "hysteria version；公告 https://go.dev/issue/82345；菜单 (11) 检查官方内核更新"
+}
+
+diagnostic_check_go_proxy() {
+    local go_version="$1" issues="CVE-2026-97047 / CVE-2026-97048"
+    if [[ -z "${go_version}" ]]; then
+        diagnostic_print_result "WARN" "Go 构建版本未知，无法核验反向代理修复（${issues}）。"
+    elif go_version_meets_patch_baseline "${go_version}" "1.26.12" "1.27.5"; then
+        diagnostic_print_result "OK" "Hysteria2 构建 ${go_version} 达到 Go 反向代理修复基线（${issues}）。"
+        return 0
+    else
+        diagnostic_print_result "WARN" "Hysteria2 构建 ${go_version} 低于 Go 反向代理修复基线（${issues}）。"
+    fi
+    diagnostic_add_item \
+        "使用代理伪装时，请核对 Go 反向代理资源消耗问题。" \
+        "选择可信的伪装站点。核对 Hysteria2 是否使用 Go 1.26.12 / 1.27.5 或后续修复构建，厂商回移需另行确认。仅升级系统 Go 不会修复现有二进制。" \
+        "hysteria version；https://go.dev/issue/82948 和 https://go.dev/issue/83243"
 }
 
 diagnostic_os_release_field() {

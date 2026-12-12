@@ -55,6 +55,24 @@ get_ubuntu_kernel_patch_baseline() {
     esac
 }
 
+# USN-9766-1 的 Oracle 条目属于 Ubuntu 24.04，不能用于 26.04。
+diagnostic_check_generic_kernel_update() {
+    local package_info="$1" baseline="7.0.0-48.48" status="无法核验"
+    if [[ -n "$package_info" ]] && command -v dpkg >/dev/null 2>&1; then
+        if dpkg --compare-versions "${package_info#* }" ge "${baseline}" 2>/dev/null; then
+            diagnostic_print_result "OK" "运行内核映像包达到 USN-9766-1 基线 ${baseline}。"
+            return 0
+        elif [[ $? -eq 1 ]]; then
+            status="低于"
+        fi
+    fi
+    diagnostic_print_result "WARN" "运行内核映像包${status} USN-9766-1 基线 ${baseline}。"
+    diagnostic_add_item \
+        "请核对 Ubuntu 26.04 generic 系列内核安全更新。" \
+        "核对运行内核对应的正式映像包。更新系统内核后按公告重启并复查，菜单 (11) 不更新 Linux 系统内核。" \
+        "uname -r；https://ubuntu.com/security/notices/USN-9766-1"
+}
+
 diagnostic_check_kernel_security() {
     local system kernel_release os_id os_version package_info mptcp_state command_hint
     local patch_level=WARN patch_message baseline mptcp_message
@@ -82,12 +100,18 @@ diagnostic_check_kernel_security() {
             fi
         fi
     else
+        kernel_release=""
         patch_message="运行中的 Linux 内核版本未知（${os_id} ${os_version}），无法确认 CVE-2026-98432 修复状态。"
         package_info="运行内核包未知"
     fi
     diagnostic_print_result "${patch_level}" "${patch_message}"
     printf '  对应运行内核包: %s\n' "${package_info}"
     diagnostic_log "running_kernel_package=${package_info}"
+
+    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-generic(-64k)?$ ]]; then
+        # 复用上方运行内核与映像包的匹配结果。无法验证包身份时禁止比较。
+        diagnostic_check_generic_kernel_update "${baseline:+${package_info}}"
+    fi
 
     if ! mptcp_state="$(get_linux_mptcp_state)"; then
         diagnostic_print_result "WARN" "MPTCP 状态未知（接口缺失、不可读或内容异常）；不能据此判定系统内核已修复。"

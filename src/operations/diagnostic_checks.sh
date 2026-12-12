@@ -8,15 +8,14 @@ diagnostic_check_core() {
         core_version="$(get_hy2_core_version 2>/dev/null || true)"
         if [[ -z "${core_version}" ]]; then
             diagnostic_print_result "WARN" "已检测到 Hysteria2 内核，但无法读取版本。"
+            return 0
         elif ! version_at_least "${core_version}" "${HY2_SECURITY_BASELINE_VERSION}"; then
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于安全基线 v${HY2_SECURITY_BASELINE_VERSION}，存在高危安全风险。"
             diagnostic_add_item \
                 "Hysteria2 内核版本存在高危安全风险。" \
                 "立即更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，避免旧版本中的访问控制绕过与拒绝服务风险。" \
                 "菜单 (11) -> 安装/更新 Hysteria2 内核"
-        elif version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
-            diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}。"
-        else
+        elif ! version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于建议版本 v${RECOMMENDED_HY2_VERSION}。"
             update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复"
             if ! version_at_least "${core_version}" "2.13.0"; then
@@ -29,6 +28,16 @@ diagnostic_check_core() {
                 "Hysteria2 内核版本较旧。" \
                 "建议更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，${update_reason}。" \
                 "菜单 (11) -> 安装/更新 Hysteria2 内核"
+        fi
+        # 仅对已核对的版本范围提醒，不推测首个包含 #1723 的正式版。
+        if version_at_least "2.14.0" "${core_version}"; then
+            diagnostic_print_result "WARN" "Hysteria2 内核版本: ${core_version}。请核对 UDP 分片修复 #1723，认证后的异常流量可能导致服务崩溃。"
+            diagnostic_add_item \
+                "Hysteria2 UDP 分片修复需要核对。" \
+                "官方 v2.14.0 尚未包含此修复。仅向可信用户分享凭据，待包含修复的稳定版发布后通过菜单 (11) 更新。第三方构建请核对回移补丁。" \
+                "https://github.com/HyNetworks/hysteria/pull/1723"
+        elif version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
+            diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}，达到建议版本。"
         fi
     else
         diagnostic_print_result "FAIL" "未检测到 Hysteria2 内核，请通过菜单 (11) 安装。"

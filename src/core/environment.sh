@@ -70,15 +70,19 @@ get_hy2_go_version() {
     return 1
 }
 
-go_version_has_ca_mitigation() {
-    local version="${1#go}"
-    # CVE-2026-111943: https://go.dev/issue/82345
+go_version_meets_patch_baseline() {
+    local version="${1#go}" minimum_126="$2" minimum_127="$3"
     # 必须分别比较维护分支，不能把 go1.27.0 当成高于 go1.26.10 的修复版。
     case "${version}" in
-        1.26.*) version_at_least "${version}" "1.26.10" ;;
-        1.27.*) version_at_least "${version}" "1.27.3" ;;
+        1.26.*) version_at_least "${version}" "${minimum_126}" ;;
+        1.27.*) version_at_least "${version}" "${minimum_127}" ;;
         *) version_at_least "${version}" "1.28.0" ;;
     esac
+}
+
+go_version_has_ca_mitigation() {
+    # CVE-2026-111943: https://go.dev/issue/82345
+    go_version_meets_patch_baseline "$1" "1.26.10" "1.27.3"
 }
 
 version_at_least() {

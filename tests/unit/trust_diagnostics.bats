@@ -94,7 +94,7 @@ mock_ubuntu_trust() {
   hysteria() { printf 'Version: v2.13.0\nToolchain: go1.27.2\n'; }
   diagnostic_reset_context
   diagnostic_check_go_trust > "${TEST_TMP_DIR}/go.out"
-  [ "${DIAG_WARN_COUNT}" -eq 1 ]
+  [ "${DIAG_WARN_COUNT}" -eq 2 ]
   [ "${DIAG_OK_COUNT}" -eq 0 ]
   grep -Fq go1.27.2 "${DIAG_FILE}"
   [[ "${DIAG_SUGGESTIONS[0]}" == *'仅升级系统 Go 不会修复现有二进制'* ]]
@@ -105,7 +105,7 @@ mock_ubuntu_trust() {
   hysteria() { printf 'Toolchain: unknown\n'; }
   diagnostic_reset_context
   diagnostic_check_go_trust > "${TEST_TMP_DIR}/go.out"
-  [ "${DIAG_WARN_COUNT}" -eq 1 ]
+  [ "${DIAG_WARN_COUNT}" -eq 2 ]
   [ "${DIAG_OK_COUNT}" -eq 0 ]
   grep -Fq 'Go 构建版本未知' "${DIAG_FILE}"
 }
@@ -115,8 +115,50 @@ mock_ubuntu_trust() {
   diagnostic_reset_context
   diagnostic_check_go_trust > "${TEST_TMP_DIR}/go.out"
   [ "${DIAG_OK_COUNT}" -eq 1 ]
-  [ "${DIAG_WARN_COUNT}" -eq 0 ]
+  [ "${DIAG_WARN_COUNT}" -eq 1 ]
   grep -Fq '不代表系统 CA 已更新' "${DIAG_FILE}"
+  grep -Fq '低于 Go 反向代理修复基线' "${DIAG_FILE}"
+}
+
+@test "Go reverse proxy checks should use each branch threshold from the same binary probe" {
+  local version expected
+  hysteria() {
+    echo probe >> "${TEST_TMP_DIR}/calls"
+    printf 'Toolchain: %s linux/arm64\n' "${version}"
+  }
+  while read -r version expected; do
+    : > "${TEST_TMP_DIR}/calls"
+    diagnostic_reset_context
+    diagnostic_check_go_trust
+    [ "$(<"${TEST_TMP_DIR}/calls")" = probe ]
+    grep -Fq "[OK] Hysteria2 Go 构建版本: ${version}" "${DIAG_FILE}"
+    grep -Fq "[${expected}] Hysteria2 构建 ${version}" "${DIAG_FILE}"
+    grep -Fq 'CVE-2026-97047 / CVE-2026-97048' "${DIAG_FILE}"
+  done <<'CASES'
+go1.26.11 WARN
+go1.26.12 OK
+go1.26.13 OK
+go1.27.4 WARN
+go1.27.5 OK
+go1.28.0 OK
+CASES
+}
+
+@test "menu 9 should retain both the core and reverse proxy warnings for official v2.14.0" {
+  clear() { :; }
+  wait_return() { :; }
+  hysteria() { printf 'Version: v2.14.0\nToolchain: go1.26.11 linux/amd64\n'; }
+  diagnostic_check_kernel_security() { :; }
+  diagnostic_check_ca_trust() { :; }
+  diagnostic_check_service() { :; }
+  diagnostic_check_runtime_files() { :; }
+  diagnostic_check_server_config() { :; }
+  diagnostic_check_public_ip() { :; }
+  show_diagnostics > "${TEST_TMP_DIR}/report.out"
+  grep -Fq '1 OK / 2 WARN / 0 FAIL' "${HY2_DIAG_LATEST}"
+  grep -Fq 'hysteria/pull/1723' "${HY2_DIAG_LATEST}"
+  grep -Fq 'Go 1.26.12 / 1.27.5' "${HY2_DIAG_LATEST}"
+  grep -Fq 'CVE-2026-97048' "${HY2_DIAG_LATEST}"
 }
 
 @test "Ubuntu CA diagnostics should use the release-specific official baseline" {

@@ -39,6 +39,9 @@ mock_kernel_environment() {
   }
   dpkg() {
     printf '%s\n' "$*" >> "${TEST_TMP_DIR}/package-comparisons"
+    if [[ "$*" == "--compare-versions ${test_kernel_package_version} ge 7.0.0-48.48" ]]; then
+      return "${test_generic_compare_status:-1}"
+    fi
     [[ "$*" == "--compare-versions ${test_kernel_package_version} ge ${test_kernel_baseline:-7.0.0-1016.18}" ]] || return 2
     return "${test_kernel_compare_status:-1}"
   }
@@ -91,11 +94,52 @@ mock_kernel_environment() {
     diagnostic_reset_context
     diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
     [ "${DIAG_OK_COUNT}" -eq 1 ]
-    [ "${DIAG_WARN_COUNT}" -eq 0 ]
-    [ "${#DIAG_SUGGESTIONS[@]}" -eq 0 ]
+    if [[ "${flavor}" == generic* ]]; then
+      [ "${DIAG_WARN_COUNT}" -eq 1 ]
+      grep -Fq '低于 USN-9766-1 基线 7.0.0-48.48' "${DIAG_FILE}"
+    else
+      [ "${DIAG_WARN_COUNT}" -eq 0 ]
+      [ "${#DIAG_SUGGESTIONS[@]}" -eq 0 ]
+      ! grep -Fq USN-9766-1 "${DIAG_FILE}"
+    fi
     grep -Fq "达到 CVE-2026-98432 修复基线 ${test_kernel_baseline}" "${DIAG_FILE}"
     grep -Fq "linux-image-${test_kernel_release} ${test_kernel_package_version}" "${DIAG_FILE}"
   done
+}
+
+@test "USN-9766-1 should compare only matching generic Ubuntu 26.04 images and handle dpkg errors" {
+  mock_kernel_environment
+  local flavor test_kernel_baseline=7.0.0-43.43 test_kernel_compare_status=0 test_generic_compare_status=0
+  test_kernel_package_version=7.0.0-48.48
+  for flavor in generic generic-64k; do
+    test_kernel_release="7.0.0-48-${flavor}"
+    diagnostic_reset_context
+    diagnostic_check_kernel_security
+    [ "${DIAG_OK_COUNT}" -eq 2 ]
+    [ "${DIAG_WARN_COUNT}" -eq 0 ]
+    grep -Fq '达到 USN-9766-1 基线 7.0.0-48.48' "${DIAG_FILE}"
+  done
+  test_generic_compare_status=2
+  diagnostic_reset_context
+  diagnostic_check_kernel_security
+  grep -Fq '无法核验 USN-9766-1' "${DIAG_FILE}"
+  ! grep -Fq '低于 USN-9766-1' "${DIAG_FILE}"
+
+  test_generic_compare_status=0
+  test_kernel_package_version=7.0.0-49.49
+  : > "${TEST_TMP_DIR}/package-comparisons"
+  diagnostic_reset_context
+  diagnostic_check_kernel_security
+  [ "${DIAG_OK_COUNT}" -eq 0 ]
+  grep -Fq '无法核验 USN-9766-1' "${DIAG_FILE}"
+  [ ! -s "${TEST_TMP_DIR}/package-comparisons" ]
+
+  printf 'ID=ubuntu\nVERSION_ID="24.04"\n' > "${HY2_OS_RELEASE_FILE}"
+  test_kernel_package_version=7.0.0-48.48
+  diagnostic_reset_context
+  diagnostic_check_kernel_security
+  ! grep -Fq USN-9766-1 "${DIAG_FILE}"
+  [ ! -s "${TEST_TMP_DIR}/package-comparisons" ]
 }
 
 @test "disabled MPTCP does not resolve patch status for unverified images" {
