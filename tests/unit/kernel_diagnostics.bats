@@ -39,8 +39,8 @@ mock_kernel_environment() {
   }
   dpkg() {
     printf '%s\n' "$*" >> "${TEST_TMP_DIR}/package-comparisons"
-    if [[ "$*" == "--compare-versions ${test_kernel_package_version} ge 7.0.0-48.48" ]]; then
-      return "${test_generic_compare_status:-1}"
+    if [[ "$*" == "--compare-versions ${test_kernel_package_version} ge 7.0.0-56.56" || "$*" == "--compare-versions ${test_kernel_package_version} ge 7.0.0-1021.25" ]]; then
+      return "${test_latest_usn_compare_status:-1}"
     fi
     [[ "$*" == "--compare-versions ${test_kernel_package_version} ge ${test_kernel_baseline:-7.0.0-1016.18}" ]] || return 2
     return "${test_kernel_compare_status:-1}"
@@ -64,14 +64,15 @@ mock_kernel_environment() {
   mock_kernel_environment
   diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
   [ "${DIAG_OK_COUNT}" -eq 0 ]
-  [ "${DIAG_WARN_COUNT}" -eq 1 ]
+  [ "${DIAG_WARN_COUNT}" -eq 2 ]
   grep -Fq '7.0.0-1015-oracle' "${DIAG_FILE}"
   grep -Fq 'linux-image-7.0.0-1015-oracle 7.0.0-1015.17' "${DIAG_FILE}"
   grep -Fq 'ubuntu 26.04' "${DIAG_FILE}"
   grep -Fq '低于 CVE-2026-98432 修复基线 7.0.0-1016.18' "${DIAG_FILE}"
+  grep -Fq '低于 USN-9897-1 基线 7.0.0-1021.25' "${DIAG_FILE}"
   grep -Fq '内核 MPTCP 开关: 1' "${DIAG_FILE}"
   grep -Fq 'linux-image-7.0.0-1015-oracle' "${TEST_TMP_DIR}/package-queries"
-  [[ "${DIAG_SUGGESTIONS[0]}" == *'正式安全更新'* && "${DIAG_SUGGESTIONS[0]}" == *'重启'* ]]
+  [[ "${DIAG_SUGGESTIONS[*]}" == *'正式安全更新'* && "${DIAG_SUGGESTIONS[*]}" == *'重启'* ]]
 }
 
 @test "Ubuntu 26.04 generic, Oracle and 64k images should use their own package baselines" {
@@ -94,74 +95,100 @@ mock_kernel_environment() {
     diagnostic_reset_context
     diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
     [ "${DIAG_OK_COUNT}" -eq 1 ]
+    [ "${DIAG_WARN_COUNT}" -eq 1 ]
     if [[ "${flavor}" == generic* ]]; then
-      [ "${DIAG_WARN_COUNT}" -eq 1 ]
-      grep -Fq '低于 USN-9766-1 基线 7.0.0-48.48' "${DIAG_FILE}"
+      grep -Fq '低于 USN-9895-1 基线 7.0.0-56.56' "${DIAG_FILE}"
+      ! grep -Fq USN-9897-1 "${DIAG_FILE}"
     else
-      [ "${DIAG_WARN_COUNT}" -eq 0 ]
-      [ "${#DIAG_SUGGESTIONS[@]}" -eq 0 ]
-      ! grep -Fq USN-9766-1 "${DIAG_FILE}"
+      grep -Fq '低于 USN-9897-1 基线 7.0.0-1021.25' "${DIAG_FILE}"
+      ! grep -Fq USN-9895-1 "${DIAG_FILE}"
     fi
     grep -Fq "达到 CVE-2026-98432 修复基线 ${test_kernel_baseline}" "${DIAG_FILE}"
     grep -Fq "linux-image-${test_kernel_release} ${test_kernel_package_version}" "${DIAG_FILE}"
   done
 }
 
-@test "USN-9766-1 should compare only matching generic Ubuntu 26.04 images and handle dpkg errors" {
+@test "USN-9895-1 and USN-9897-1 should compare only matching Ubuntu 26.04 images and handle dpkg errors" {
   mock_kernel_environment
-  local flavor test_kernel_baseline=7.0.0-43.43 test_kernel_compare_status=0 test_generic_compare_status=0
-  test_kernel_package_version=7.0.0-48.48
+  local flavor test_kernel_baseline=7.0.0-43.43 test_kernel_compare_status=0 test_latest_usn_compare_status=0
+  test_kernel_package_version=7.0.0-56.56
   for flavor in generic generic-64k; do
-    test_kernel_release="7.0.0-48-${flavor}"
+    test_kernel_release="7.0.0-56-${flavor}"
     diagnostic_reset_context
     diagnostic_check_kernel_security
     [ "${DIAG_OK_COUNT}" -eq 2 ]
     [ "${DIAG_WARN_COUNT}" -eq 0 ]
-    grep -Fq '达到 USN-9766-1 基线 7.0.0-48.48' "${DIAG_FILE}"
+    grep -Fq '达到 USN-9895-1 基线 7.0.0-56.56' "${DIAG_FILE}"
+    ! grep -Fq USN-9897-1 "${DIAG_FILE}"
   done
-  test_generic_compare_status=2
+
+  test_kernel_baseline=7.0.0-1016.18
+  test_kernel_package_version=7.0.0-1021.25
+  for flavor in oracle oracle-64k; do
+    test_kernel_release="7.0.0-1021-${flavor}"
+    diagnostic_reset_context
+    diagnostic_check_kernel_security
+    [ "${DIAG_OK_COUNT}" -eq 2 ]
+    [ "${DIAG_WARN_COUNT}" -eq 0 ]
+    grep -Fq '达到 USN-9897-1 基线 7.0.0-1021.25' "${DIAG_FILE}"
+    ! grep -Fq USN-9895-1 "${DIAG_FILE}"
+  done
+
+  test_latest_usn_compare_status=2
   diagnostic_reset_context
   diagnostic_check_kernel_security
-  grep -Fq '无法核验 USN-9766-1' "${DIAG_FILE}"
-  ! grep -Fq '低于 USN-9766-1' "${DIAG_FILE}"
+  grep -Fq '无法核验 USN-9897-1' "${DIAG_FILE}"
+  ! grep -Fq '低于 USN-9897-1' "${DIAG_FILE}"
 
-  test_generic_compare_status=0
-  test_kernel_package_version=7.0.0-49.49
+  test_latest_usn_compare_status=0
+  test_kernel_release=7.0.0-56-generic
+  test_kernel_package_version=7.0.0-57.57
   : > "${TEST_TMP_DIR}/package-comparisons"
   diagnostic_reset_context
   diagnostic_check_kernel_security
   [ "${DIAG_OK_COUNT}" -eq 0 ]
-  grep -Fq '无法核验 USN-9766-1' "${DIAG_FILE}"
+  grep -Fq '无法核验 USN-9895-1' "${DIAG_FILE}"
+  [ ! -s "${TEST_TMP_DIR}/package-comparisons" ]
+
+  test_kernel_release=7.0.0-1021-oracle
+  test_kernel_package_version=7.0.0-1022.26
+  : > "${TEST_TMP_DIR}/package-comparisons"
+  diagnostic_reset_context
+  diagnostic_check_kernel_security
+  [ "${DIAG_OK_COUNT}" -eq 0 ]
+  grep -Fq '无法核验 USN-9897-1' "${DIAG_FILE}"
   [ ! -s "${TEST_TMP_DIR}/package-comparisons" ]
 
   printf 'ID=ubuntu\nVERSION_ID="24.04"\n' > "${HY2_OS_RELEASE_FILE}"
-  test_kernel_package_version=7.0.0-48.48
+  test_kernel_release=7.0.0-56-generic
+  test_kernel_package_version=7.0.0-56.56
   diagnostic_reset_context
   diagnostic_check_kernel_security
-  ! grep -Fq USN-9766-1 "${DIAG_FILE}"
+  ! grep -Fq USN-9895-1 "${DIAG_FILE}"
+  ! grep -Fq USN-9897-1 "${DIAG_FILE}"
   [ ! -s "${TEST_TMP_DIR}/package-comparisons" ]
 }
 
 @test "disabled MPTCP does not resolve patch status for unverified images" {
   mock_kernel_environment
-  local os kernel version
+  local os kernel version expected_warns
   printf '0\n' > "${HY2_MPTCP_ENABLED_FILE}"
-  while read -r os kernel version; do
+  while read -r os kernel version expected_warns; do
     printf 'ID=ubuntu\nVERSION_ID="%s"\n' "${os}" > "${HY2_OS_RELEASE_FILE}"
     test_kernel_release="${kernel}"
     test_kernel_package_version="${version}"
     diagnostic_reset_context
     diagnostic_check_kernel_security > "${TEST_TMP_DIR}/kernel.out"
     [ "${DIAG_OK_COUNT}" -eq 0 ]
-    [ "${DIAG_WARN_COUNT}" -eq 1 ]
+    [ "${DIAG_WARN_COUNT}" -eq "${expected_warns}" ]
     grep -Fq '关闭 MPTCP 仅是缓解措施' "${DIAG_FILE}"
     grep -Fq '修复状态需按发行版公告核验' "${DIAG_FILE}"
   done <<'CASES'
-24.04 7.0.0-1016-oracle 7.0.0-1016.18
-26.04 99.0.0-9999-generic 99.0.0-9999.9999
-26.04 7.0.0-1017-aws 7.0.0-1017.18
-26.04 7.0.0-1015-oracle 7.0.0-1016.18
-26.04 7.0.0-1016-oracle 7.0.0-1016.18+custom
+24.04 7.0.0-1016-oracle 7.0.0-1016.18 1
+26.04 99.0.0-9999-generic 99.0.0-9999.9999 1
+26.04 7.0.0-1017-aws 7.0.0-1017.18 1
+26.04 7.0.0-1015-oracle 7.0.0-1016.18 2
+26.04 7.0.0-1016-oracle 7.0.0-1016.18+custom 2
 CASES
   [ ! -e "${TEST_TMP_DIR}/package-comparisons" ]
 }

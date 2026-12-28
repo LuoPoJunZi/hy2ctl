@@ -55,22 +55,27 @@ get_ubuntu_kernel_patch_baseline() {
     esac
 }
 
-# USN-9766-1 的 Oracle 条目属于 Ubuntu 24.04，不能用于 26.04。
-diagnostic_check_generic_kernel_update() {
-    local package_info="$1" baseline="7.0.0-48.48" status="无法核验"
-    if [[ -n "$package_info" ]] && command -v dpkg >/dev/null 2>&1; then
+# 按 Ubuntu 26.04 实际内核分支核对 2026-12-23 安全公告；不同发行版与内核分支不可混用基线。
+diagnostic_check_ubuntu_kernel_update() {
+    local flavor="$1" package_info="$2" notice baseline status="无法核验"
+    case "${flavor}" in
+        generic) notice="USN-9895-1"; baseline="7.0.0-56.56" ;;
+        oracle)  notice="USN-9897-1"; baseline="7.0.0-1021.25" ;;
+        *) return 0 ;;
+    esac
+    if [[ -n "${package_info}" ]] && command -v dpkg >/dev/null 2>&1; then
         if dpkg --compare-versions "${package_info#* }" ge "${baseline}" 2>/dev/null; then
-            diagnostic_print_result "OK" "运行内核映像包达到 USN-9766-1 基线 ${baseline}。"
+            diagnostic_print_result "OK" "运行内核映像包达到 ${notice} 基线 ${baseline}。"
             return 0
         elif [[ $? -eq 1 ]]; then
             status="低于"
         fi
     fi
-    diagnostic_print_result "WARN" "运行内核映像包${status} USN-9766-1 基线 ${baseline}。"
+    diagnostic_print_result "WARN" "运行内核映像包${status} ${notice} 基线 ${baseline}。"
     diagnostic_add_item \
-        "请核对 Ubuntu 26.04 generic 系列内核安全更新。" \
+        "请核对 Ubuntu 26.04 ${flavor} 系列内核安全更新。" \
         "核对运行内核对应的正式映像包。更新系统内核后按公告重启并复查，菜单 (11) 不更新 Linux 系统内核。" \
-        "uname -r；https://ubuntu.com/security/notices/USN-9766-1"
+        "uname -r；https://ubuntu.com/security/notices/${notice}"
 }
 
 diagnostic_check_kernel_security() {
@@ -108,9 +113,9 @@ diagnostic_check_kernel_security() {
     printf '  对应运行内核包: %s\n' "${package_info}"
     diagnostic_log "running_kernel_package=${package_info}"
 
-    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-generic(-64k)?$ ]]; then
+    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-(generic|oracle)(-64k)?$ ]]; then
         # 复用上方运行内核与映像包的匹配结果。无法验证包身份时禁止比较。
-        diagnostic_check_generic_kernel_update "${baseline:+${package_info}}"
+        diagnostic_check_ubuntu_kernel_update "${BASH_REMATCH[1]}" "${baseline:+${package_info}}"
     fi
 
     if ! mptcp_state="$(get_linux_mptcp_state)"; then

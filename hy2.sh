@@ -28,7 +28,7 @@ PANEL_TARGET_BIN="/usr/local/bin/hy2"
 PANEL_BACKUP_PREFIX="/usr/local/bin/hy2.bak"
 HY2_INSTALL_URL="https://get.hy2.sh/"
 HY2_SECURITY_BASELINE_VERSION="2.9.2"
-RECOMMENDED_HY2_VERSION="2.14.0"
+RECOMMENDED_HY2_VERSION="2.14.1"
 DEFAULT_PORT=8443
 DEFAULT_MASQUERADE_URL="https://bing.com"
 DEFAULT_SELF_SNI="bing.com"
@@ -1532,8 +1532,8 @@ render_singbox_full_template() {
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.9 或更新稳定版，并核对实际运行的客户端内核。"
-    echo -e "  1.14.9 修复了 UDP/QUIC 嗅探时的资源耗尽问题，完整模板启用了嗅探。"
+    echo -e "  Sing-box 建议使用 1.14.11 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  1.14.9+ 修复了 UDP/QUIC 嗅探资源耗尽问题；1.14.11 更新至 Go 1.26.12 并修复协议填充/DNS 未初始化数据等问题。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 
@@ -1615,12 +1615,12 @@ print_client_security_notice() {
     echo -e "  仅更新 v2rayN 不代表内核已修复，请在客户端核对实际 Xray-core / Sing-box 版本。"
     echo -e "  Xray-core 26.10.10 / 26.10.17 已因证书信任问题撤版。"
     echo -e "  Xray-core 26.10.29 已因 Linux MPTCP 风险撤版。"
-    echo -e "  证书信任修复始于 26.10.21（已转为正式版）；建议使用 26.11.9 或更新稳定版。"
+    echo -e "  证书信任修复始于 26.10.21（已转为正式版）；建议使用 26.12.22 或更新稳定版。"
     echo -e "  公告：https://github.com/XTLS/Xray-core/releases/tag/v26.10.21"
     echo -e "  MPTCP 缓解说明：https://github.com/XTLS/Xray-core/releases/tag/v26.10.31"
     echo -e "  关闭 MPTCP 仅缓解风险，相关 Linux / Android 系统仍需核对系统内核补丁。"
-    echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.11.9"
-    echo -e "  Xray-core 26.11.9 未包含 Hysteria UDP 分片修复，请关注后续稳定版。"
+    echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.12.22"
+    echo -e "  Xray-core 26.12.22 已包含 Hysteria UDP 分片修复（#7591）；26.11.9 及更早版本请及时更新。"
     echo -e "  https://github.com/XTLS/Xray-core/pull/7591"
     print_singbox_security_notice
     echo -e "  通过 v2rayN 管理 Sing-box 1.14 内核时，请使用 v2rayN >= 7.25.4。"
@@ -1991,11 +1991,14 @@ diagnostic_check_core() {
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于安全基线 v${HY2_SECURITY_BASELINE_VERSION}，存在高危安全风险。"
             diagnostic_add_item \
                 "Hysteria2 内核版本存在高危安全风险。" \
-                "立即更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，避免旧版本中的访问控制绕过与拒绝服务风险。" \
+                "立即更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，避免旧版本中的访问控制绕过、UDP 分片崩溃（#1723）与拒绝服务风险。" \
                 "菜单 (11) -> 安装/更新 Hysteria2 内核"
         elif ! version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
             diagnostic_print_result "WARN" "Hysteria2 内核版本 ${core_version} 低于建议版本 v${RECOMMENDED_HY2_VERSION}。"
-            update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复"
+            update_reason="修复认证后异常 UDP 分片导致的服务崩溃（#1723）、连接与端口跳跃资源泄漏及直连 UDP 重复域名解析等问题（第三方回移构建请另行核对）"
+            if ! version_at_least "${core_version}" "2.14.0"; then
+                update_reason="获得 UDP 转发优化和旧版 ACL 端口范围匹配修复，同时${update_reason}"
+            fi
             if ! version_at_least "${core_version}" "2.13.0"; then
                 update_reason="获得 QUIC 嗅探与域名 ACL 兼容修复、Chrome QUIC 指纹更新，同时${update_reason}"
             fi
@@ -2005,16 +2008,8 @@ diagnostic_check_core() {
             diagnostic_add_item \
                 "Hysteria2 内核版本较旧。" \
                 "建议更新到 v${RECOMMENDED_HY2_VERSION} 或更高版本，${update_reason}。" \
-                "菜单 (11) -> 安装/更新 Hysteria2 内核"
-        fi
-        # 仅对已核对的版本范围提醒，不推测首个包含 #1723 的正式版。
-        if version_at_least "2.14.0" "${core_version}"; then
-            diagnostic_print_result "WARN" "Hysteria2 内核版本: ${core_version}。请核对 UDP 分片修复 #1723，认证后的异常流量可能导致服务崩溃。"
-            diagnostic_add_item \
-                "Hysteria2 UDP 分片修复需要核对。" \
-                "官方 v2.14.0 尚未包含此修复。仅向可信用户分享凭据，待包含修复的稳定版发布后通过菜单 (11) 更新。第三方构建请核对回移补丁。" \
-                "https://github.com/HyNetworks/hysteria/pull/1723"
-        elif version_at_least "${core_version}" "${RECOMMENDED_HY2_VERSION}"; then
+                "菜单 (11) -> 安装/更新 Hysteria2 内核；https://github.com/HyNetworks/hysteria/pull/1723"
+        else
             diagnostic_print_result "OK" "Hysteria2 内核版本: ${core_version}，达到建议版本。"
         fi
     else
@@ -2329,22 +2324,27 @@ get_ubuntu_kernel_patch_baseline() {
     esac
 }
 
-# USN-9766-1 的 Oracle 条目属于 Ubuntu 24.04，不能用于 26.04。
-diagnostic_check_generic_kernel_update() {
-    local package_info="$1" baseline="7.0.0-48.48" status="无法核验"
-    if [[ -n "$package_info" ]] && command -v dpkg >/dev/null 2>&1; then
+# 按 Ubuntu 26.04 实际内核分支核对 2026-12-23 安全公告；不同发行版与内核分支不可混用基线。
+diagnostic_check_ubuntu_kernel_update() {
+    local flavor="$1" package_info="$2" notice baseline status="无法核验"
+    case "${flavor}" in
+        generic) notice="USN-9895-1"; baseline="7.0.0-56.56" ;;
+        oracle)  notice="USN-9897-1"; baseline="7.0.0-1021.25" ;;
+        *) return 0 ;;
+    esac
+    if [[ -n "${package_info}" ]] && command -v dpkg >/dev/null 2>&1; then
         if dpkg --compare-versions "${package_info#* }" ge "${baseline}" 2>/dev/null; then
-            diagnostic_print_result "OK" "运行内核映像包达到 USN-9766-1 基线 ${baseline}。"
+            diagnostic_print_result "OK" "运行内核映像包达到 ${notice} 基线 ${baseline}。"
             return 0
         elif [[ $? -eq 1 ]]; then
             status="低于"
         fi
     fi
-    diagnostic_print_result "WARN" "运行内核映像包${status} USN-9766-1 基线 ${baseline}。"
+    diagnostic_print_result "WARN" "运行内核映像包${status} ${notice} 基线 ${baseline}。"
     diagnostic_add_item \
-        "请核对 Ubuntu 26.04 generic 系列内核安全更新。" \
+        "请核对 Ubuntu 26.04 ${flavor} 系列内核安全更新。" \
         "核对运行内核对应的正式映像包。更新系统内核后按公告重启并复查，菜单 (11) 不更新 Linux 系统内核。" \
-        "uname -r；https://ubuntu.com/security/notices/USN-9766-1"
+        "uname -r；https://ubuntu.com/security/notices/${notice}"
 }
 
 diagnostic_check_kernel_security() {
@@ -2382,9 +2382,9 @@ diagnostic_check_kernel_security() {
     printf '  对应运行内核包: %s\n' "${package_info}"
     diagnostic_log "running_kernel_package=${package_info}"
 
-    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-generic(-64k)?$ ]]; then
+    if [[ "${os_id}" == ubuntu && "${os_version}" == 26.04 && "${kernel_release}" =~ ^7\.0\.0-[0-9]+-(generic|oracle)(-64k)?$ ]]; then
         # 复用上方运行内核与映像包的匹配结果。无法验证包身份时禁止比较。
-        diagnostic_check_generic_kernel_update "${baseline:+${package_info}}"
+        diagnostic_check_ubuntu_kernel_update "${BASH_REMATCH[1]}" "${baseline:+${package_info}}"
     fi
 
     if ! mptcp_state="$(get_linux_mptcp_state)"; then

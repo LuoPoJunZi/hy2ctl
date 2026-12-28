@@ -161,6 +161,21 @@ CASES
   grep -Fq 'CVE-2026-97048' "${HY2_DIAG_LATEST}"
 }
 
+@test "menu 9 should report all core and Go toolchain checks OK for official v2.14.1" {
+  clear() { :; }
+  wait_return() { :; }
+  hysteria() { printf 'Version:\tv2.14.1\nToolchain:\tgo1.27.5 linux/amd64\n'; }
+  diagnostic_check_kernel_security() { :; }
+  diagnostic_check_ca_trust() { :; }
+  diagnostic_check_service() { :; }
+  diagnostic_check_runtime_files() { :; }
+  diagnostic_check_server_config() { :; }
+  diagnostic_check_public_ip() { :; }
+  show_diagnostics > "${TEST_TMP_DIR}/report.out"
+  grep -Fq '3 OK / 0 WARN / 0 FAIL' "${HY2_DIAG_LATEST}"
+  ! grep -Fq 'hysteria/pull/1723' "${HY2_DIAG_LATEST}"
+}
+
 @test "Ubuntu CA diagnostics should use the release-specific official baseline" {
   local release
   for release in 22.04 24.04 26.04 26.10; do
