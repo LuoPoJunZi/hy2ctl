@@ -19,13 +19,13 @@ source "${BATS_TEST_DIRNAME}/../helpers/bats-setup.sh"
 
   run bash "${TEST_ROOT_DIR}/scripts/install-test-sing-box.sh"
   [ "${status}" -eq 0 ]
-  grep -Fq '4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec' "${SING_BOX_TEST_COMMAND_LOG}"
-  grep -Fq 'sing-box-1.14.11-linux-amd64.tar.gz' "${SING_BOX_TEST_COMMAND_LOG}"
+  grep -Fq '46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a' "${SING_BOX_TEST_COMMAND_LOG}"
+  grep -Fq 'sing-box-1.14.12-linux-amd64.tar.gz' "${SING_BOX_TEST_COMMAND_LOG}"
   grep -Fq -- '--connect-timeout 10 --max-time 180' "${SING_BOX_TEST_COMMAND_LOG}"
   grep -Fq 'sing-box-1.14.0' "${GITHUB_PATH}"
-  grep -Fq 'sing-box-1.14.11' "${GITHUB_PATH}"
+  grep -Fq 'sing-box-1.14.12' "${GITHUB_PATH}"
 
-  run bash "${TEST_ROOT_DIR}/scripts/install-test-sing-box.sh" '1.14.11'
+  run bash "${TEST_ROOT_DIR}/scripts/install-test-sing-box.sh" '1.14.12'
   [ "${status}" -eq 0 ]
 }
 
@@ -33,7 +33,7 @@ source "${BATS_TEST_DIRNAME}/../helpers/bats-setup.sh"
   curl() { echo 'unexpected-download'; }
   export -f curl
   local version
-  for version in '1.14.4' '1.14.5' '1.14.6' '1.14.8' '1.14.9' '1.14.10' '1.15.0-beta.6'; do
+  for version in '1.14.4' '1.14.5' '1.14.6' '1.14.8' '1.14.9' '1.14.10' '1.14.11' '1.15.0-beta.6'; do
     run bash "${TEST_ROOT_DIR}/scripts/install-test-sing-box.sh" "${version}"
     [ "${status}" -ne 0 ]
     [[ "${output}" == *'Unreviewed sing-box test version'* ]]
@@ -51,7 +51,7 @@ source "${BATS_TEST_DIRNAME}/../helpers/bats-setup.sh"
   run bash "${TEST_ROOT_DIR}/scripts/install-test-sing-box.sh"
   [ "${status}" -ne 0 ]
   [[ "${output}" != *'unexpected-extraction'* ]]
-  [ ! -e "${TEST_TMP_DIR}/sing-box-1.14.11" ]
+  [ ! -e "${TEST_TMP_DIR}/sing-box-1.14.12" ]
   [ ! -e "${GITHUB_PATH}" ]
 }
 

@@ -2,8 +2,8 @@
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.11 或更新稳定版，并核对实际运行的客户端内核。"
-    echo -e "  1.14.9+ 修复了 UDP/QUIC 嗅探资源耗尽问题；1.14.11 更新至 Go 1.26.12 并修复协议填充/DNS 未初始化数据等问题。"
+    echo -e "  Sing-box 建议使用 1.14.12 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  1.14.9+ 修复了 UDP/QUIC 嗅探资源耗尽问题；1.14.12 使用 Go 1.26.12，并修复 QUIC 嗅探误判、Windows TUN 连接问题、DNS 规则和 QUIC BBR 吞吐问题。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 

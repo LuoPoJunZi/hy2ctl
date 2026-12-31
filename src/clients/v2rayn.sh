@@ -51,6 +51,8 @@ print_client_security_notice() {
     echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.12.22"
     echo -e "  Xray-core 26.12.22 已包含 Hysteria UDP 分片修复（#7591）；26.11.9 及更早版本请及时更新。"
     echo -e "  https://github.com/XTLS/Xray-core/pull/7591"
+    echo -e "  Xray 26.12.22 迁移提醒：自定义配置中的 settings.vnext / settings.servers 已移除。"
+    echo -e "  升级前请运行 xray run -test -c /path/to/config.json；hy2ctl 导出的 Hysteria2 YAML 不含这些旧字段。"
     print_singbox_security_notice
     echo -e "  通过 v2rayN 管理 Sing-box 1.14 内核时，请使用 v2rayN >= 7.25.4。"
     echo -e "  客户端内核需在客户端更新；菜单 (11) 更新的是 VPS 面板与 Hysteria2 内核。"

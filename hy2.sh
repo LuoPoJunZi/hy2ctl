@@ -1532,8 +1532,8 @@ render_singbox_full_template() {
 # 职责: Sing-box 完整模板展示入口
 
 print_singbox_security_notice() {
-    echo -e "  Sing-box 建议使用 1.14.11 或更新稳定版，并核对实际运行的客户端内核。"
-    echo -e "  1.14.9+ 修复了 UDP/QUIC 嗅探资源耗尽问题；1.14.11 更新至 Go 1.26.12 并修复协议填充/DNS 未初始化数据等问题。"
+    echo -e "  Sing-box 建议使用 1.14.12 或更新稳定版，并核对实际运行的客户端内核。"
+    echo -e "  1.14.9+ 修复了 UDP/QUIC 嗅探资源耗尽问题；1.14.12 使用 Go 1.26.12，并修复 QUIC 嗅探误判、Windows TUN 连接问题、DNS 规则和 QUIC BBR 吞吐问题。"
     echo -e "  Outbound 最低 1.13.0、完整模板最低 1.14.0 仅为功能兼容要求，不是当前安全建议。"
 }
 
@@ -1622,6 +1622,8 @@ print_client_security_notice() {
     echo -e "  稳定版：https://github.com/XTLS/Xray-core/releases/tag/v26.12.22"
     echo -e "  Xray-core 26.12.22 已包含 Hysteria UDP 分片修复（#7591）；26.11.9 及更早版本请及时更新。"
     echo -e "  https://github.com/XTLS/Xray-core/pull/7591"
+    echo -e "  Xray 26.12.22 迁移提醒：自定义配置中的 settings.vnext / settings.servers 已移除。"
+    echo -e "  升级前请运行 xray run -test -c /path/to/config.json；hy2ctl 导出的 Hysteria2 YAML 不含这些旧字段。"
     print_singbox_security_notice
     echo -e "  通过 v2rayN 管理 Sing-box 1.14 内核时，请使用 v2rayN >= 7.25.4。"
     echo -e "  客户端内核需在客户端更新；菜单 (11) 更新的是 VPS 面板与 Hysteria2 内核。"

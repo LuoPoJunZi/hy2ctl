@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SING_BOX_TEST_VERSION="${1:-1.14.11}"
+SING_BOX_TEST_VERSION="${1:-1.14.12}"
 # 只允许审核过的版本与官方 Linux amd64 附件 SHA-256，不接受任意 URL/摘要覆盖。
 # 1.14.0 仅验证最低功能兼容，不是当前安全推荐版本。
 case "${SING_BOX_TEST_VERSION}" in
     1.14.0)  SING_BOX_TEST_SHA256="2375de6999f4f56ab46b4fc5ddf26a6aba1d3e61a0f4e7ddec2f4690457d5f63" ;;
-    1.14.11) SING_BOX_TEST_SHA256="4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec" ;;
+    1.14.12) SING_BOX_TEST_SHA256="46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a" ;;
     *) echo "[ERROR] Unreviewed sing-box test version: ${SING_BOX_TEST_VERSION}" >&2; exit 1 ;;
 esac
 
